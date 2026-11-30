@@ -18,6 +18,9 @@ seconds=${2:-60}
 jobs=${FUZZ_JOBS:-2}
 export CARGO_BUILD_JOBS=$jobs
 export PADWIGHT_FUZZ_WORK="$PWD/fuzz/work"
+# cargo-fuzz builds for the target it was itself built for unless told; CI's prebuilt one is musl,
+# which the nightly toolchain has no standard library for.
+host=$(rustc +nightly -vV | sed -n 's/^host: //p')
 mkdir -p "$PADWIGHT_FUZZ_WORK"
 
 if [ -n "$only" ]; then
@@ -27,7 +30,7 @@ fi
 [ -d fuzz/corpus/pack_parse ] || python3 -I scripts/fuzz-seeds.py fuzz
 if [ ! -d fuzz/corpus/config_load ]; then
     mkdir -p fuzz/corpus/config_load
-    PADWIGHT_FUZZ_SEEDS="$PWD/fuzz/corpus/config_load" cargo +nightly fuzz run -s none config_load -- -runs=0 >/dev/null 2>&1 || true
+    PADWIGHT_FUZZ_SEEDS="$PWD/fuzz/corpus/config_load" cargo +nightly fuzz run -s none --target "$host" config_load -- -runs=0 >/dev/null 2>&1 || true
 fi
 
 status=0
@@ -35,6 +38,6 @@ for target in $targets; do
     echo "== $target (${seconds}s)"
     # -s none: no sanitizer, for a build that takes minutes instead of tens of them; the targets
     # look for panics, hangs and the engine's own assertions. -rss_limit_mb catches runaway memory.
-    cargo +nightly fuzz run -s none "$target" -- -max_total_time="$seconds" -timeout=10 -rss_limit_mb=4096 -workers="$jobs" -jobs="$jobs" || status=1
+    cargo +nightly fuzz run -s none --target "$host" "$target" -- -max_total_time="$seconds" -timeout=10 -rss_limit_mb=4096 -workers="$jobs" -jobs="$jobs" || status=1
 done
 exit $status

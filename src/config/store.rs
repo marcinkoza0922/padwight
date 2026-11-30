@@ -106,10 +106,13 @@ pub fn load(root: &Path, config: &mut Config) -> Result<()> {
 fn fold_in_shared(config: &mut Config, shared: &Game) {
     let mut used = Vec::new();
     for game in std::iter::once(&mut config.general).chain(&mut config.games) {
+        let first = used.len();
         loop {
+            // Each item at most once per setup, so the loop ends whatever the copies refer to.
             let missing: Vec<(ItemKind, String)> = crate::pack::game_references(game)
                 .into_iter()
                 .filter(|(kind, name)| !game.names(*kind).contains(&name.as_str()) && shared.names(*kind).contains(&name.as_str()))
+                .filter(|item| !used[first..].contains(item))
                 .collect();
             if missing.is_empty() {
                 break;
