@@ -87,13 +87,17 @@ fn old_shared_items_go_to_the_setups_that_use_them() {
     let mut doom = Game::new("Doom", vec![Profile::passthrough("Gamepad")]);
     doom.profiles[0].set_button(Button::Select, ButtonAction::OpenMenu("Wheel".into()));
     config.games.push(doom);
-    config.games.push(Game::new("Hades", vec![Profile::passthrough("Gamepad")]));
+    let menu = |name: &str, items| Menu { name: name.into(), kind: MenuKind::List, items, cancel: None, no_cancel: false, keep_open: false, start: 0, style: OverlayStyle::default() };
+    let mut hades = Game::new("Hades", vec![Profile::passthrough("Gamepad")]);
+    hades.profiles[0].set_button(Button::Select, ButtonAction::OpenMenu("Wheel".into()));
+    hades.menus.push(menu("Wheel", vec![]));
+    config.games.push(hades);
     config.general.macros.push(Macro { name: "Spare".into(), steps: vec![] });
     config.save_to(&path).unwrap();
     // What an older version saved: a menu that plays a macro, and two unused macros.
     let heal = ButtonAction::Macro { name: "Heal".into(), repeat: false };
     let item = MenuItem::new("Heal", heal);
-    let wheel = Menu { name: "Wheel".into(), kind: MenuKind::List, items: vec![item], cancel: None, no_cancel: false, keep_open: false, start: 0, style: OverlayStyle::default() };
+    let wheel = menu("Wheel", vec![item]);
     let mac = |name: &str| Macro { name: name.into(), steps: vec![MacroStep::Wait(1)] };
     write_items(&dir.join("shared/menus"), &[wheel]).unwrap();
     write_items(&dir.join("shared/macros"), &[mac("Heal"), mac("Spare"), mac("Other")]).unwrap();
@@ -102,7 +106,8 @@ fn old_shared_items_go_to_the_setups_that_use_them() {
     let names = |g: &Game, kind| g.names(kind).iter().map(ToString::to_string).collect::<Vec<_>>();
     assert_eq!(names(&loaded.games[0], ItemKind::Menu), ["Wheel"]);
     assert_eq!(names(&loaded.games[0], ItemKind::Macro), ["Heal"], "followed through the menu");
-    assert!(names(&loaded.games[1], ItemKind::Macro).is_empty(), "Hades uses none");
+    assert_eq!(loaded.games[1].menus, [menu("Wheel", vec![])], "Hades keeps its own Wheel");
+    assert!(names(&loaded.games[1], ItemKind::Macro).is_empty(), "so it uses none of the old ones");
     assert_eq!(names(&loaded.general, ItemKind::Macro), ["Spare", "Spare (2)", "Other"], "unused ones go to General");
     loaded.save_to(&path).unwrap();
     assert!(!dir.join("shared").exists());
